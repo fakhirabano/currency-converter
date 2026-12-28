@@ -3,58 +3,52 @@ namespace Api\models;
 
 class Converter {
     private $conn;
+    private $rate_client;
     private $table = "currency_conversion";
 
-    public $id;
     public $src_currency;
     public $tar_currency;
     public $amount;
-    public $result;
 
-    public function __construct($db = null) {
-      $this->conn = $db;  
+    public function __construct($rate_client, $db = null) {
+        $this->rate_client = $rate_client;
+        $this->conn = $db;
     }
 
-    function convert() {
+    public function convert() {
+        $from = $this->checkCurrency($this->src_currency);
+        $to = $this->checkCurrency($this->tar_currency);
 
-        $endpoint = 'latest';
-        $access_key = '60b2e1b04ff6c13eba690df5e90faefa';
-
-        $from = $this->src_currency;
-        $to = $this->tar_currency;
-        $amount = $this->amount;
-        
-        $init_var = 'http://data.fixer.io/api/'.$endpoint.'?access_key='.$access_key.'&from='.$from.'&to='.$to.'&amount='.$amount.'';
-        $ch = curl_init($init_var);   
-
-        curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-        $json = curl_exec($ch);
-
-        curl_close($ch);
-
-        $exchangeRate = json_decode($json, true);
-        $src_rate = $exchangeRate['rates'][$from];
-        $target_rate = $exchangeRate['rates'][$to];
-        $result = $target_rate/$src_rate * $amount;
-
-        return $result;
-       
-    }
-
-    function insert($result) {
-        $sql_insert = "INSERT INTO $this->table (src_currency, tar_currency, amount, result) VALUES ('$this->src_currency', '$this->tar_currency', '$this->amount', '$result')";  
-        return $this->conn->query($sql_insert);
-
-
-        if ($this->conn->query($sql_insert) === true) {
-          return true;
-        } else {
-          return "Error: " . $sql_insert . "<br>" . $conn->error;
+        if (!is_numeric($this->amount) || $this->amount <= 0) {
+            throw new \InvalidArgumentException('Amount must be a number greater than zero.');
         }
 
+        $rates = $this->rate_client->getRates();
+
+        foreach ([$from, $to] as $currency) {
+            if (empty($rates[$currency])) {
+                throw new \InvalidArgumentException("Currency $currency is not supported.");
+            }
+        }
+
+        return $rates[$to] / $rates[$from] * $this->amount;
+    }
+
+    public function insert($result) {
+        // The ? placeholders keep user input separate from the SQL, which prevents SQL injection
+        $stmt = $this->conn->prepare(
+            "INSERT INTO $this->table (src_currency, tar_currency, amount, result) VALUES (?, ?, ?, ?)"
+        );
+        $stmt->bind_param('ssdd', $this->src_currency, $this->tar_currency, $this->amount, $result);
+        return $stmt->execute();
+    }
+
+    private function checkCurrency($currency) {
+        if (!is_string($currency) || !preg_match('/^[A-Z]{3}$/D', $currency)) {
+            throw new \InvalidArgumentException('Currencies must be three capital letters, such as DKK.');
+        }
+
+        return $currency;
     }
 
 }
-
-
-?>

@@ -1,13 +1,24 @@
 {
-    "autoload": {
-        "psr-4": {
-            "Api\\": "api"
-        },
-        "classmap": [
-            "src/"
-        ]
+    "name": "fakhirabano/currency-converter",
+    "description": "A small PHP API that converts currencies and stores each conversion in MySQL",
+    "type": "project",
+    "require": {
+        "php": ">=7.4",
+        "ext-curl": "*",
+        "ext-json": "*",
+        "ext-mysqli": "*"
     },
     "require-dev": {
-        "phpunit/phpunit": "^9.5"
+        "phpunit/phpunit": "^9.6"
+    },
+    "autoload": {
+        "psr-4": {
+            "Api\\": "api/"
+        }
+    },
+    "config": {
+        "platform": {
+            "php": "7.4.33"
+        }
     }
 }

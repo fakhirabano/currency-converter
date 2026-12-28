@@ -1,43 +1,28 @@
 <?php
 
-$conn = new mysqli("localhost", "root", "root");
-if ($conn->connect_errno) {
-    echo "Failed to connect to MySQL: " . $conn -> connect_error;
-    exit();
+include_once __DIR__ . '/../api/config/Config.php';
+include_once __DIR__ . '/../api/config/Database.php';
+
+try {
+    $config = Api\config\Config::load();
+    $conn = (new Api\config\Database($config))->getServerConnection();
+
+    $dbname = str_replace('`', '', $config['db_name']);
+    $conn->query("CREATE DATABASE IF NOT EXISTS `$dbname`");
+    $conn->select_db($dbname);
+
+    // DECIMAL stores exact amounts. FLOAT would round them.
+    $conn->query("CREATE TABLE IF NOT EXISTS currency_conversion (
+        id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+        src_currency CHAR(3) NOT NULL,
+        tar_currency CHAR(3) NOT NULL,
+        amount DECIMAL(18,6) NOT NULL,
+        result DECIMAL(18,6) NOT NULL
+    )");
+
+    echo "The database and table are ready.\n";
+} catch (RuntimeException $e) {
+    error_log($e->getMessage());
+    http_response_code(500);
+    echo "The migration failed. Check config.php and the server log.\n";
 }
-$db_selected = $conn->select_db("currency_converter");
-
-if(!$db_selected) {
-    $sql  = $conn->query('CREATE DATABASE currency_converter');
-    if($sql) {
-        echo "Database currency_converter created successfully";
-    }
-    else {
-        echo mysqli_error("error creating database: \n");
-    }
-}
-else {
-    echo "currency_converter already exists";
-}
-
-$db_selected = $conn->select_db("currency_converter");
-$table = "currency_conversion";
-$sql_create = "CREATE TABLE IF NOT EXISTS $table (
-    id INT(6) UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-    src_currency VARCHAR(20) NOT NULL,
-    tar_currency VARCHAR(20) NOT NULL,
-    amount FLOAT NOT NULL,
-    result FLOAT
-)";
-
-if($conn->query($sql_create) === TRUE) {
-    echo "Table currency_conversion created successfully";
-}
-else {
-    echo "error creating table currency_conversion ". $conn->error;
-}
-
-mysqli_close($conn);
-
-
-?>

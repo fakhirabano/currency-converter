@@ -1,38 +1,82 @@
-This is a basic project of Currency Conversion using API and to run on localhost e.g. MAMP, XAMP etc. 
+# Currency Converter API
 
-It uses https://fixer.io/ as  currency exchange rate provider. 
+A small PHP API that converts an amount from one currency to another and stores each conversion in a MySQL database. Exchange rates come from [Fixer](https://fixer.io/).
 
-This project can be run using POSTMAN and providing 3 parameters, 'from currency', 'to currency' in 'STR' format and 'amount' in (decimal)numbers. It generates conversion 'result' and stores each conversion details into the database named 'currency_converter'. There is a basic unit test developed.
+I built it in March 2021. In December 2026, I came back to it to improve the security, error handling and tests.
 
-More details are as follows:
+**Built with:** PHP, MySQL, Composer, PHPUnit
 
-# STEPS to RUN the project
+## Example
 
-1. Clone the project code to your project inside localhost folder e.g. MAMP/htdocs/
+Send a `POST` request with JSON to `api/controller/convert.php`:
 
-2. Install php composer if not installed already
+```json
+{
+    "src_currency": "DKK",
+    "tar_currency": "PKR",
+    "amount": 10
+}
+```
 
-3. Run `php composer` to install PHPUNIT for unit testing in the current project
+Response:
 
-4. To run database migrations,
-   visit the URL `http://localhost:[PORT]/currency-converter/migrations/index.php`
+```json
+{ "message": 250.6727853174973 }
+```
 
-   Make sure to replace [PORT] with your localhost port
+![A conversion request in Postman](blob/postman_screenshot.jpg)
 
-   This will create a database named `currency_converter` if it does not exist already AND
-   It will also create a table named `currency_conversion`
+If something goes wrong, the API returns an `error` message with one of these codes:
 
-5. Run the API
-   a. Launch Postman
+| Code | Meaning |
+|---|---|
+| 400 | A value is missing, invalid or not a supported currency |
+| 405 | The request was not a POST request |
+| 502 | The exchange rate service or the settings file is not available |
+| 503 | The database is not available |
 
-   b. Enter this URL in POSTMAN to call the API
-   `http://localhost:[PORT]/currency-converter/api/controller/convert.php`
-   Make sure to replace [PORT] with your localhost port
+## Set up
 
-   c. Refer to the following image to pass relevant parameters to get the conversion results:
-   
-   ![alt text](https://github.com/fakhirabano/currency-converter/blob/master/blob/postman_screenshot.jpg?raw=true)
+You need PHP 7.4 or newer, MySQL, and a free Fixer access key.
 
-6. To run Unit Test
-   a. Navigate to project folder in the terminal and enter the following command
-   `./vendor/bin/phpunit tests`
+1. Put the project in your local server folder, for example `MAMP/htdocs/currency-converter`.
+2. Copy `config.example.php` to `config.php`, then add your Fixer key and database details. In MAMP, the MySQL port is often 8889.
+3. Create the database and table:
+   ```
+   php migrations/index.php
+   ```
+4. Send a request to `http://localhost:[PORT]/currency-converter/api/controller/convert.php`, for example with Postman.
+
+## Run the tests
+
+```
+composer install
+./vendor/bin/phpunit tests
+```
+
+The tests use fixed exchange rates, so they need no internet connection or access key.
+
+## Project structure
+
+| Path | What it does |
+|---|---|
+| `api/controller/convert.php` | Receives the request and sends the response |
+| `api/models/Converter.php` | Checks the input, converts the amount and stores the result |
+| `api/models/FixerClient.php` | Gets the exchange rates from Fixer |
+| `api/config/` | Loads the settings and connects to the database |
+| `migrations/index.php` | Creates the database and table |
+| `tests/ConverterTest.php` | Unit tests |
+
+## What I improved in 2026
+
+- **SQL injection:** database queries now use prepared statements.
+- **Private settings:** the access key and database password moved to `config.php`, which is not in the repository.
+- **Error handling:** wrong input and unavailable services return clear errors.
+- **Exact amounts:** the database stores amounts as `DECIMAL` instead of `FLOAT`.
+- **Tests:** they no longer depend on the live exchange rate service.
+
+I used AI tools to help with these improvements.
+
+## Limitations
+
+This is a learning project for local use. It has no user accounts or request limits, which a public service would need.
